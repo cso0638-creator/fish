@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>활어 저울 도우미</title>
+<style>
+  :root {
+    --sea: #0a2a4a;
+    --sea-mid: #0e3d6b;
+    --foam: #e8f4fd;
+    --white: #ffffff;
+    --accent: #00c4ff;
+    --warn: #ff6b35;
+    --ok: #00d46a;
+    --text-dim: #7aaed0;
+    --border: rgba(0,196,255,0.2);
+    --card: rgba(255,255,255,0.05);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: var(--sea);
+    color: var(--white);
+    font-family: -apple-system, 'Noto Sans KR', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* 헤더 */
+  header {
+    background: var(--sea-mid);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { font-size: 18px; font-weight: 700; color: var(--accent); }
+  header .sub { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+  /* 설정 */
+  .section { padding: 18px 16px 10px; }
+  .section-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+    color: var(--text-dim); text-transform: uppercase; margin-bottom: 10px;
+  }
+  .input-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .input-block {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px;
+  }
+  .input-block label { display: block; font-size: 11px; color: var(--text-dim); margin-bottom: 6px; }
+  .input-block input {
+    width: 100%; background: transparent; border: none; outline: none;
+    font-size: 26px; font-weight: 700; color: var(--white); font-variant-numeric: tabular-nums;
+  }
+  .input-block input::placeholder { color: rgba(255,255,255,0.2); }
+  .input-block .unit { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
+
+  .btn-start {
+    width: 100%; background: var(--accent); color: var(--sea);
+    font-size: 18px; font-weight: 800; border: none; border-radius: 14px;
+    padding: 18px; cursor: pointer; margin-top: 8px; transition: opacity .15s;
+  }
+  .btn-start:active { opacity: 0.8; }
+
+  /* 요약바 */
+  .summary-bar {
+    background: var(--sea-mid); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(4,1fr); text-align: center; padding: 12px 0;
+  }
+  .summary-bar .item { border-right: 1px solid var(--border); padding: 0 8px; }
+  .summary-bar .item:last-child { border-right: none; }
+  .summary-bar .val { font-size: 20px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1; }
+  .summary-bar .lbl { font-size: 10px; color: var(--text-dim); margin-top: 3px; }
+
+  /* 진행바 */
+  .progress-bar-wrap { height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; margin: 12px 16px 14px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width .4s ease; }
+
+  /* 바구니 카드 공통 */
+  .basket-list { padding: 0 16px; }
+  .basket-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; margin-bottom: 10px; transition: border-color .2s;
+  }
+  .basket-card.active  { border-color: var(--accent); background: rgba(0,196,255,0.06); }
+  .basket-card.done    { opacity: 0.55; }
+  .basket-card.last-active { border-color: var(--warn); background: rgba(255,107,53,0.07); }
+
+  .basket-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .basket-num { font-size: 13px; font-weight: 700; color: var(--text-dim); }
+  .basket-num .num { color: var(--white); font-size: 16px; }
+
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; letter-spacing: .5px; }
+  .badge-active { background: var(--accent); color: var(--sea); }
+  .badge-done   { background: rgba(0,212,106,0.2); color: var(--ok); }
+  .badge-last   { background: var(--warn); color: var(--white); }
+  .badge-wait   { background: rgba(255,255,255,0.08); color: var(--text-dim); }
+
+  /* 일반 저울 입력 */
+  .scale-row { display: flex; align-items: center; gap: 10px; }
+  .scale-input-wrap { flex: 1; position: relative; }
+  .scale-input-wrap label { display: block; font-size: 11px; color: var(--text-dim); margin-bottom: 5px; }
+  .scale-input-wrap input {
+    width: 100%; background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.15);
+    border-radius: 10px; padding: 14px 44px 14px 14px;
+    font-size: 28px; font-weight: 800; color: var(--white); font-variant-numeric: tabular-nums;
+    outline: none; transition: border-color .2s;
+  }
+  .scale-input-wrap input:focus { border-color: var(--accent); }
+  .scale-input-wrap .kg-label {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    font-size: 14px; color: var(--text-dim); font-weight: 600;
+  }
+  .real-weight { text-align: center; min-width: 90px; }
+  .real-weight .rw-val { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--ok); line-height: 1; }
+  .real-weight .rw-label { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+  .real-weight .rw-val.empty { color: rgba(255,255,255,0.15); }
+
+  .btn-confirm {
+    width: 100%; margin-top: 12px; background: var(--ok); color: var(--sea);
+    font-size: 16px; font-weight: 800; border: none; border-radius: 10px;
+    padding: 14px; cursor: pointer; transition: opacity .15s;
+  }
+  .btn-confirm:active { opacity: 0.8; }
+  .btn-confirm:disabled { background: rgba(255,255,255,0.1); color: var(--text-dim); cursor: not-allowed; }
+
+  /* 누계 */
+  .running-total {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 10px; padding: 8px 10px; background: rgba(0,196,255,0.06); border-radius: 8px;
+  }
+  .running-total .rt-label { font-size: 12px; color: var(--text-dim); }
+  .running-total .rt-val { font-size: 16px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+  /* ── 마지막 바구니 전용 ── */
+  .last-target-box {
+    background: rgba(255,107,53,0.12);
+    border: 2px solid var(--warn);
+    border-radius: 14px;
+    padding: 20px 18px;
+    text-align: center;
+    margin-bottom: 14px;
+  }
+  .last-target-box .lt-eyebrow {
+    font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    color: var(--warn); margin-bottom: 6px; text-transform: uppercase;
+  }
+  .last-target-box .lt-val {
+    font-size: 56px; font-weight: 900; font-variant-numeric: tabular-nums;
+    color: var(--warn); line-height: 1; letter-spacing: -2px;
+  }
+  .last-target-box .lt-unit { font-size: 22px; font-weight: 700; color: var(--warn); }
+  .last-target-box .lt-sub {
+    font-size: 12px; color: rgba(255,107,53,0.7); margin-top: 8px; line-height: 1.5;
+  }
+  .btn-last-done {
+    width: 100%; background: var(--warn); color: var(--white);
+    font-size: 18px; font-weight: 900; border: none; border-radius: 12px;
+    padding: 18px; cursor: pointer; letter-spacing: -0.3px; transition: opacity .15s;
+  }
+  .btn-last-done:active { opacity: 0.8; }
+
+  /* 완료 화면 */
+  #done-screen { display: none; padding: 40px 20px; text-align: center; }
+  #done-screen.show { display: block; }
+  .done-icon { font-size: 56px; margin-bottom: 16px; }
+  .done-title { font-size: 24px; font-weight: 900; color: var(--ok); margin-bottom: 8px; }
+  .done-sub { font-size: 14px; color: var(--text-dim); margin-bottom: 28px; }
+  .done-summary { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 24px; text-align: left; }
+  .done-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .done-row:last-child { border-bottom: none; }
+  .done-row .dk { color: var(--text-dim); }
+  .done-row .dv { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .btn-reset {
+    width: 100%; background: transparent; border: 1.5px solid var(--border);
+    color: var(--text-dim); font-size: 15px; font-weight: 700; border-radius: 12px; padding: 16px; cursor: pointer;
+  }
+  .btn-reset:active { background: rgba(255,255,255,0.05); }
+
+  .hidden { display: none !important; }
+  .bottom-pad { height: 40px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🐟 활어 저울 도우미</h1>
+    <div class="sub">중도매 · 컨베이어 작업</div>
+  </div>
+</header>
+
+<!-- ① 설정 -->
+<div id="setup-screen">
+  <div class="section">
+    <div class="section-label">작업 설정</div>
+    <div class="input-grid">
+      <div class="input-block">
+        <label>주문 중량</label>
+        <input type="number" id="inp-order" placeholder="150" inputmode="decimal">
+        <div class="unit">kg</div>
+      </div>
+      <div class="input-block">
+        <label>로스율</label>
+        <input type="number" id="inp-loss" placeholder="8" inputmode="decimal">
+        <div class="unit">% (기본 8%)</div>
+      </div>
+      <div class="input-block">
+        <label>바구니 무게</label>
+        <input type="number" id="inp-basket" placeholder="4" inputmode="decimal">
+        <div class="unit">kg (기본 4kg)</div>
+      </div>
+
+    </div>
+    <button class="btn-start" onclick="startWork()">작업 시작</button>
+  </div>
+</div>
+
+<!-- ② 작업 -->
+<div id="work-screen" class="hidden">
+  <div class="summary-bar">
+    <div class="item"><div class="val" id="s-order">-</div><div class="lbl">주문량 kg</div></div>
+    <div class="item"><div class="val" id="s-target">-</div><div class="lbl">목표 실중량</div></div>
+    <div class="item"><div class="val" id="s-baskets">-</div><div class="lbl">준비 바구니</div></div>
+    <div class="item"><div class="val" id="s-done">0</div><div class="lbl">완료 바구니</div></div>
+  </div>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+  </div>
+  <div class="basket-list" id="basket-list"></div>
+  <div class="bottom-pad"></div>
+</div>
+
+<!-- ③ 완료 -->
+<div id="done-screen">
+  <div class="done-icon">✅</div>
+  <div class="done-title">작업 완료!</div>
+  <div class="done-sub" id="done-sub"></div>
+  <div class="done-summary" id="done-summary"></div>
+  <button class="btn-reset" onclick="resetAll()">새 작업 시작</button>
+</div>
+
+<script>
+let cfg = {};
+let baskets = [];
+let totalReal = 0;
+
+function startWork() {
+  const order   = parseFloat(document.getElementById('inp-order').value) || 0;
+  const lossRaw = parseFloat(document.getElementById('inp-loss').value);
+  const loss    = isNaN(lossRaw) ? 8 : lossRaw;
+  const bWeight = parseFloat(document.getElementById('inp-basket').value) || 4;
+  const avgLoad = 40; // 고정값
+
+  if (order <= 0) { alert('주문량을 입력하세요'); return; }
+
+  const lossRate   = loss / 100;
+  const targetReal = Math.round(order * (1 + lossRate) * 10) / 10;
+  // 바구니 수 = 주문량 기준 ceil (현장: 40x4=160으로 4개 준비)
+  // 마지막 바구니에서 로스 포함 나머지를 채움
+  const count = Math.max(1, Math.ceil(order / avgLoad));
+
+  cfg = { order, loss, bWeight, avgLoad, targetReal, count };
+  baskets = Array.from({ length: count }, (_, i) => ({ id: i+1, scaleVal: null, realVal: null, confirmed: false }));
+  totalReal = 0;
+
+  document.getElementById('setup-screen').classList.add('hidden');
+  document.getElementById('work-screen').classList.remove('hidden');
+  document.getElementById('s-order').textContent   = order;
+  document.getElementById('s-target').textContent  = targetReal;
+  document.getElementById('s-baskets').textContent = count;
+
+  renderBaskets();
+}
+
+function renderBaskets() {
+  const list = document.getElementById('basket-list');
+  list.innerHTML = '';
+
+  const doneCount = baskets.filter(b => b.confirmed).length;
+  document.getElementById('s-done').textContent = doneCount;
+  document.getElementById('progress-fill').style.width = (cfg.count > 0 ? (doneCount / cfg.count) * 100 : 0) + '%';
+
+  baskets.forEach((b, idx) => {
+    const isLast    = idx === baskets.length - 1;
+    const isActive  = !b.confirmed && (idx === 0 || baskets[idx-1].confirmed);
+    const isDone    = b.confirmed;
+    const isPending = !isActive && !isDone;
+
+    // 누계
+    const cumulReal = baskets.slice(0, idx).filter(bb => bb.confirmed).reduce((s, bb) => s + bb.realVal, 0);
+    const runAfter  = isDone ? Math.round((cumulReal + b.realVal) * 10) / 10 : null;
+    const runTotalHtml = (isDone && runAfter !== null)
+      ? `<div class="running-total"><span class="rt-label">누적 실중량</span><span class="rt-val">${runAfter} kg</span></div>`
+      : '';
+
+    const card = document.createElement('div');
+
+    // ── 마지막 바구니 (활성, 미완료) ──────────────────
+    if (isLast && isActive) {
+      const needed    = Math.max(0, Math.round((cfg.targetReal - totalReal) * 10) / 10);
+      const scaleGoal = Math.round((needed + cfg.bWeight) * 10) / 10;
+
+      card.className = 'basket-card last-active';
+      card.innerHTML = `
+        <div class="basket-header">
+          <div class="basket-num">바구니 <span class="num">${b.id}</span> / ${cfg.count}</div>
+          <span class="badge badge-last">마지막</span>
+        </div>
+        <div class="last-target-box">
+          <div class="lt-eyebrow">▶ 저울 눈금 맞출 목표</div>
+          <div>
+            <span class="lt-val">${scaleGoal}</span>
+            <span class="lt-unit"> kg</span>
+          </div>
+          <div class="lt-sub">
+            필요 실중량 ${needed} kg + 바구니 ${cfg.bWeight} kg
+          </div>
+        </div>
+        <button class="btn-last-done" onclick="confirmLastBasket(${idx}, ${needed})">
+          ✅ 올렸습니다
+        </button>
+      `;
+      list.appendChild(card);
+      return;
+    }
+
+    // ── 마지막 바구니 (완료) ───────────────────────────
+    if (isLast && isDone) {
+      card.className = 'basket-card done';
+      card.innerHTML = `
+        <div class="basket-header">
+          <div class="basket-num">바구니 <span class="num">${b.id}</span> / ${cfg.count}</div>
+          <span class="badge badge-done">완료</span>
+        </div>
+        <div class="scale-row" style="justify-content:space-between; align-items:center; padding: 4px 0;">
+          <span style="font-size:13px; color:var(--text-dim);">실중량</span>
+          <span style="font-size:26px; font-weight:900; color:var(--ok); font-variant-numeric:tabular-nums;">${b.realVal} kg</span>
+        </div>
+        ${runTotalHtml}
+      `;
+      list.appendChild(card);
+      return;
+    }
+
+    // ── 일반 바구니 ───────────────────────────────────
+    let badgeHtml = '';
+    if (isDone)        badgeHtml = '<span class="badge badge-done">완료</span>';
+    else if (isActive) badgeHtml = '<span class="badge badge-active">작업중</span>';
+    else               badgeHtml = '<span class="badge badge-wait">대기</span>';
+
+    let realDisplay = '';
+    if (isDone) {
+      realDisplay = `<div class="real-weight"><div class="rw-val">${b.realVal}</div><div class="rw-label">실중량 kg</div></div>`;
+    } else if (isActive) {
+      const live = b.scaleVal != null ? Math.max(0, Math.round((b.scaleVal - cfg.bWeight) * 10) / 10) : null;
+      realDisplay = `<div class="real-weight"><div class="rw-val${live == null ? ' empty' : ''}" id="rw-${idx}">${live != null ? live : '—'}</div><div class="rw-label">실중량 kg</div></div>`;
+    } else {
+      realDisplay = `<div class="real-weight"><div class="rw-val empty">—</div><div class="rw-label">실중량 kg</div></div>`;
+    }
+
+    const confirmBtn = isActive
+      ? `<button class="btn-confirm" id="btn-${idx}" onclick="confirmBasket(${idx})" disabled>바구니 ${b.id}번 확인</button>`
+      : '';
+
+    card.className = 'basket-card' + (isDone ? ' done' : isActive ? ' active' : '');
+    card.innerHTML = `
+      <div class="basket-header">
+        <div class="basket-num">바구니 <span class="num">${b.id}</span> / ${cfg.count}</div>
+        ${badgeHtml}
+      </div>
+      <div class="scale-row">
+        <div class="scale-input-wrap" style="flex:1;">
+          <label>저울 눈금 (바구니 포함)</label>
+          <input type="number" inputmode="decimal"
+            id="scale-${idx}"
+            placeholder="${Math.round((cfg.avgLoad + cfg.bWeight) * 10) / 10}"
+            ${isDone || isPending ? 'disabled' : ''}
+            onInput="onScaleInput(${idx})"
+            onKeydown="onScaleKeydown(${idx}, event)"
+            value="${b.scaleVal != null ? b.scaleVal : ''}">
+          <span class="kg-label">kg</span>
+        </div>
+        ${realDisplay}
+      </div>
+      ${confirmBtn}
+      ${runTotalHtml}
+    `;
+    list.appendChild(card);
+  });
+}
+
+function onScaleInput(idx) {
+  const val = parseFloat(document.getElementById(`scale-${idx}`).value);
+  baskets[idx].scaleVal = isNaN(val) ? null : val;
+
+  const btn = document.getElementById(`btn-${idx}`);
+  if (btn) btn.disabled = (baskets[idx].scaleVal == null || baskets[idx].scaleVal <= cfg.bWeight);
+
+  const rwEl = document.getElementById(`rw-${idx}`);
+  if (rwEl) {
+    const live = baskets[idx].scaleVal != null
+      ? Math.max(0, Math.round((baskets[idx].scaleVal - cfg.bWeight) * 10) / 10)
+      : null;
+    rwEl.textContent = live != null ? live : '—';
+    rwEl.className   = 'rw-val' + (live == null ? ' empty' : '');
+  }
+}
+
+function onScaleKeydown(idx, e) {
+  if (e.key === 'Enter' || e.keyCode === 13) {
+    e.preventDefault();
+    const btn = document.getElementById(`btn-${idx}`);
+    if (btn && !btn.disabled) confirmBasket(idx);
+  }
+}
+
+function confirmBasket(idx) {
+  const val = parseFloat(document.getElementById(`scale-${idx}`).value);
+  if (isNaN(val) || val <= cfg.bWeight) { alert('올바른 저울 값을 입력하세요'); return; }
+
+  baskets[idx].scaleVal  = val;
+  baskets[idx].realVal   = Math.round((val - cfg.bWeight) * 10) / 10;
+  baskets[idx].confirmed = true;
+  totalReal = Math.round(baskets.filter(b => b.confirmed).reduce((s, b) => s + b.realVal, 0) * 10) / 10;
+
+  if (baskets.every(b => b.confirmed)) { showDone(); return; }
+
+  renderBaskets();
+  setTimeout(() => {
+    const next = document.getElementById(`scale-${idx+1}`);
+    if (next) { next.scrollIntoView({ behavior: 'smooth', block: 'center' }); next.focus(); }
+  }, 100);
+}
+
+// 마지막 바구니: 목표 실중량을 그대로 기록
+function confirmLastBasket(idx, neededReal) {
+  baskets[idx].scaleVal  = neededReal + cfg.bWeight;  // 참고용
+  baskets[idx].realVal   = neededReal;
+  baskets[idx].confirmed = true;
+  totalReal = Math.round(baskets.filter(b => b.confirmed).reduce((s, b) => s + b.realVal, 0) * 10) / 10;
+  showDone();
+}
+
+function showDone() {
+  document.getElementById('work-screen').classList.add('hidden');
+  document.getElementById('done-screen').classList.add('show');
+
+  const diff = Math.round((totalReal - cfg.order) * 10) / 10;
+  const sign = diff >= 0 ? '+' : '';
+  document.getElementById('done-sub').textContent = `총 실중량 ${totalReal} kg — 주문 대비 ${sign}${diff} kg`;
+
+  let rows = `
+    <div class="done-row"><span class="dk">주문량</span><span class="dv">${cfg.order} kg</span></div>
+    <div class="done-row"><span class="dk">로스율 목표</span><span class="dv">${cfg.targetReal} kg</span></div>
+    <div class="done-row"><span class="dk">실제 출하량</span><span class="dv">${totalReal} kg</span></div>
+    <div class="done-row"><span class="dk">오차</span><span class="dv" style="color:${Math.abs(diff)<=2?'var(--ok)':'var(--warn)'}">${sign}${diff} kg</span></div>
+    <div class="done-row"><span class="dk">바구니 수</span><span class="dv">${cfg.count} 개</span></div>
+  `;
+  baskets.forEach(b => {
+    rows += `<div class="done-row"><span class="dk">바구니 ${b.id}</span><span class="dv">실 ${b.realVal} kg</span></div>`;
+  });
+  document.getElementById('done-summary').innerHTML = rows;
+}
+
+function resetAll() {
+  cfg = {}; baskets = []; totalReal = 0;
+  document.getElementById('done-screen').classList.remove('show');
+  document.getElementById('work-screen').classList.add('hidden');
+  document.getElementById('setup-screen').classList.remove('hidden');
+  ['inp-order','inp-loss','inp-basket'].forEach(id => document.getElementById(id).value = '');
+}
+</script>
+</body>
+</html>
